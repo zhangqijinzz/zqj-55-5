@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { Exhibit, Exhibition, ChallengeRecord, AppState } from '../types';
+import type { Exhibit, Exhibition, ChallengeRecord, AppState, ShareRecord } from '../types';
 import { loadFromStorage, saveToStorage, generateId, getToday } from '../utils/storage';
 import { mockExhibits, mockExhibitions } from '../utils/mockData';
 
 interface MuseumStore extends AppState {
   isInitialized: boolean;
+  shareRecords: ShareRecord[];
   
   init: () => void;
   
@@ -26,17 +27,31 @@ interface MuseumStore extends AppState {
   getVisitRecords: () => { date: string; count: number }[];
   getTodayVisits: () => Exhibit[];
   getAllTags: () => string[];
+  
+  generateShareToken: (exhibitionId: string) => string;
+  getExhibitionByShareToken: (token: string) => Exhibition | undefined;
 }
 
 const STORAGE_KEY_EXHIBITS = 'exhibits';
 const STORAGE_KEY_EXHIBITIONS = 'exhibitions';
 const STORAGE_KEY_CHALLENGES = 'challenges';
 const STORAGE_KEY_INIT = 'initialized';
+const STORAGE_KEY_SHARE_RECORDS = 'shareRecords';
+
+function generateShareToken(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  let token = '';
+  for (let i = 0; i < 12; i++) {
+    token += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return token;
+}
 
 export const useMuseumStore = create<MuseumStore>((set, get) => ({
   exhibits: [],
   exhibitions: [],
   challengeRecords: [],
+  shareRecords: [],
   isInitialized: false,
   
   init: () => {
@@ -63,11 +78,13 @@ export const useMuseumStore = create<MuseumStore>((set, get) => ({
     }
     
     const challengeRecords = loadFromStorage<ChallengeRecord[]>(STORAGE_KEY_CHALLENGES, []);
+    const shareRecords = loadFromStorage<ShareRecord[]>(STORAGE_KEY_SHARE_RECORDS, []);
     
     set({
       exhibits,
       exhibitions,
       challengeRecords,
+      shareRecords,
       isInitialized: true,
     });
   },
@@ -273,5 +290,40 @@ export const useMuseumStore = create<MuseumStore>((set, get) => ({
     const tagSet = new Set<string>();
     exhibits.forEach(e => e.tags.forEach(t => tagSet.add(t)));
     return Array.from(tagSet);
+  },
+  
+  generateShareToken: (exhibitionId) => {
+    const { shareRecords, exhibitions } = get();
+    
+    const existingRecord = shareRecords.find(r => r.exhibitionId === exhibitionId);
+    if (existingRecord) {
+      return existingRecord.token;
+    }
+    
+    const token = generateShareToken();
+    const newRecord: ShareRecord = {
+      token,
+      exhibitionId,
+      createdAt: Date.now(),
+    };
+    
+    const updatedRecords = [...shareRecords, newRecord];
+    set({ shareRecords: updatedRecords });
+    saveToStorage(STORAGE_KEY_SHARE_RECORDS, updatedRecords);
+    
+    const updatedExhibitions = exhibitions.map(e =>
+      e.id === exhibitionId ? { ...e, shareToken: token, updatedAt: Date.now() } : e
+    );
+    set({ exhibitions: updatedExhibitions });
+    saveToStorage(STORAGE_KEY_EXHIBITIONS, updatedExhibitions);
+    
+    return token;
+  },
+  
+  getExhibitionByShareToken: (token) => {
+    const { shareRecords, getExhibitionById } = get();
+    const record = shareRecords.find(r => r.token === token);
+    if (!record) return undefined;
+    return getExhibitionById(record.exhibitionId);
   },
 }));

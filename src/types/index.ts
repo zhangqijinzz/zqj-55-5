@@ -19,8 +19,15 @@ export interface Exhibition {
   coverColor: string;
   description: string;
   exhibitIds: string[];
+  shareToken?: string;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface ShareRecord {
+  token: string;
+  exhibitionId: string;
+  createdAt: number;
 }
 
 export type ExhibitionCategory = 'color' | 'animal' | 'artifact' | 'tech' | 'custom';

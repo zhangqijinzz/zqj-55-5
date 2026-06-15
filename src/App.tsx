@@ -11,6 +11,7 @@ import ExhibitDetail from "@/pages/ExhibitDetail";
 import ExhibitionList from "@/pages/ExhibitionList";
 import CreateExhibition from "@/pages/CreateExhibition";
 import ExhibitionDetail from "@/pages/ExhibitionDetail";
+import ExhibitionViewer from "@/pages/ExhibitionViewer";
 import RouteMap from "@/pages/RouteMap";
 import ChallengeHome from "@/pages/ChallengeHome";
 import ChallengePlay from "@/pages/ChallengePlay";
@@ -50,6 +51,7 @@ function AppContent() {
             <Route path="/collection/:id" element={<ExhibitDetail />} />
             <Route path="/exhibitions" element={<ExhibitionList />} />
             <Route path="/exhibitions/create" element={<CreateExhibition />} />
+            <Route path="/exhibitions/view/:token" element={<ExhibitionViewer />} />
             <Route path="/exhibitions/:id" element={<ExhibitionDetail />} />
             <Route path="/route" element={<RouteMap />} />
             <Route path="/challenge" element={<ChallengeHome />} />

@@ -9,6 +9,10 @@ import {
   Search,
   Check,
   ChevronDown,
+  Copy,
+  Link as LinkIcon,
+  Eye,
+  Sparkles,
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import ExhibitCard from '../components/ExhibitCard';
@@ -23,6 +27,7 @@ export default function ExhibitionDetail() {
     addExhibitToExhibition,
     removeExhibitFromExhibition,
     deleteExhibition,
+    generateShareToken,
     exhibits,
   } = useMuseumStore();
   
@@ -30,8 +35,11 @@ export default function ExhibitionDetail() {
   const [exhibitList, setExhibitList] = useState<Exhibit[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [shareLink, setShareLink] = useState('');
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -57,11 +65,41 @@ export default function ExhibitionDetail() {
           setSelectedIds([]);
           setSearchQuery('');
         }
+        if (showShareModal) {
+          setShowShareModal(false);
+          setCopied(false);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showDeleteModal, showAddModal]);
+  }, [showDeleteModal, showAddModal, showShareModal]);
+
+  const handleOpenShare = () => {
+    if (id) {
+      const token = generateShareToken(id);
+      const link = `${window.location.origin}${window.location.pathname.split('/').slice(0, 3).join('/')}/view/${token}`;
+      setShareLink(link);
+      setShowShareModal(true);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (e) {
+      const textarea = document.createElement('textarea');
+      textarea.value = shareLink;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   const availableExhibits = exhibits.filter(e => {
     const isInExhibition = exhibition?.exhibitIds.includes(e.id);
@@ -134,11 +172,14 @@ export default function ExhibitionDetail() {
           <div className="flex gap-2">
             <button
               onClick={() => setShowDeleteModal(true)}
-              className="w-10 h-10 bg-white/20 backdrop-blur rounded-full flex items-center justify-center"
+              className="w-10 h-10 bg-white/20 backdrop-blur rounded-full flex items-center justify-center hover:bg-white/30 transition-colors"
             >
               <Trash2 size={18} />
             </button>
-            <button className="w-10 h-10 bg-white/20 backdrop-blur rounded-full flex items-center justify-center">
+            <button
+              onClick={handleOpenShare}
+              className="w-10 h-10 bg-white/20 backdrop-blur rounded-full flex items-center justify-center hover:bg-white/30 transition-colors"
+            >
               <Share2 size={18} />
             </button>
           </div>
@@ -372,6 +413,123 @@ export default function ExhibitionDetail() {
                     删除
                   </button>
                 </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 分享弹窗 */}
+      <AnimatePresence>
+        {showShareModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center"
+            onClick={() => {
+              setShowShareModal(false);
+              setCopied(false);
+            }}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="bg-white w-full max-w-lg rounded-t-[2rem] sm:rounded-[2rem]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                    <Share2 size={20} className="text-coral-500" />
+                    分享这个策展
+                  </h3>
+                  <button
+                    onClick={() => {
+                      setShowShareModal(false);
+                      setCopied(false);
+                    }}
+                    className="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition-colors"
+                  >
+                    <X size={18} className="text-gray-500" />
+                  </button>
+                </div>
+
+                <div className="bg-gradient-to-br from-coral-50 to-amber-50 rounded-2xl p-5 mb-5 border border-coral-100">
+                  <div className="flex items-start gap-3 mb-4">
+                    <div className="w-12 h-12 bg-gradient-to-br from-coral-400 to-coral-500 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md">
+                      <Eye size={22} className="text-white" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-gray-800 mb-1">访客预览模式</h4>
+                      <p className="text-sm text-gray-500 leading-relaxed">
+                        对方将以只读方式浏览，无法编辑或删除你的策展
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <Check size={14} className="text-green-500" />
+                      <span>可查看展品列表和基本信息</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <Check size={14} className="text-green-500" />
+                      <span>隐藏编辑、删除、添加按钮</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <Check size={14} className="text-green-500" />
+                      <span>引导对方创建自己的策展</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mb-5">
+                  <label className="text-sm font-medium text-gray-700 mb-2 block">
+                    分享链接
+                  </label>
+                  <div className="flex gap-2">
+                    <div className="flex-1 bg-gray-50 rounded-xl px-4 py-3 border border-gray-200 overflow-hidden">
+                      <div className="flex items-center gap-2">
+                        <LinkIcon size={14} className="text-gray-400 flex-shrink-0" />
+                        <span className="text-sm text-gray-600 truncate">
+                          {shareLink}
+                        </span>
+                      </div>
+                    </div>
+                    <motion.button
+                      whileTap={{ scale: 0.95 }}
+                      onClick={handleCopyLink}
+                      className={`px-5 py-3 rounded-xl font-medium text-sm flex items-center gap-2 transition-all ${
+                        copied
+                          ? 'bg-green-500 text-white'
+                          : 'bg-coral-500 text-white hover:bg-coral-600'
+                      }`}
+                    >
+                      {copied ? (
+                        <>
+                          <Check size={16} />
+                          已复制
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={16} />
+                          复制
+                        </>
+                      )}
+                    </motion.button>
+                  </div>
+                </div>
+
+                <Link
+                  to={`/exhibitions/view/${exhibition?.shareToken || ''}`}
+                  target="_blank"
+                  className="w-full py-3.5 bg-gradient-to-r from-coral-50 via-white to-amber-50 border border-coral-200 rounded-2xl text-coral-600 font-medium text-center flex items-center justify-center gap-2 hover:border-coral-300 transition-colors"
+                >
+                  <Sparkles size={16} />
+                  预览访客页面
+                </Link>
               </div>
             </motion.div>
           </motion.div>
